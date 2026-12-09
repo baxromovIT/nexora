@@ -1,0 +1,1836 @@
+<!DOCTYPE html>
+<html lang="uz" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEXORA — Kelajak Texnologiyalari va 3D Interaktiv Olam</title>
+    
+    <!-- Zamonaviy shriftlar: Orbitron (futuristik) va Plus Jakarta Sans (o'qishga qulay) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                        display: ['"Orbitron"', 'sans-serif'],
+                    },
+                    colors: {
+                        nexora: {
+                            bg: '#05050a',
+                            card: 'rgba(15, 17, 30, 0.65)',
+                            purple: '#8b5cf6',
+                            blue: '#06b6d4',
+                            neon: '#d946ef',
+                        }
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'float': 'float 6s ease-in-out infinite',
+                    },
+                    keyframes: {
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0)' },
+                            '50%': { transform: 'translateY(-12px)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Three.js kutubxonasi -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Lucide ikonkalari -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        /* Asosiy va maxsus CSS uslublari */
+        :root {
+            --glass-bg: rgba(13, 15, 28, 0.72);
+            --glass-border: rgba(139, 92, 246, 0.25);
+            --neon-glow: 0 0 20px rgba(139, 92, 246, 0.4), 0 0 40px rgba(6, 182, 212, 0.2);
+        }
+
+        html:not(.dark) {
+            --glass-bg: rgba(255, 255, 255, 0.85);
+            --glass-border: rgba(99, 102, 241, 0.25);
+            --neon-glow: 0 10px 30px rgba(99, 102, 241, 0.15);
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            overflow-x: hidden;
+            transition: background-color 0.4s ease, color 0.4s ease;
+        }
+
+        /* Glassmorphism effekti */
+        .glass-panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border);
+            box-shadow: var(--neon-glow);
+        }
+
+        .glass-card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--glass-border);
+            transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .glass-card:hover {
+            transform: translateY(-6px);
+            border-color: #06b6d4;
+            box-shadow: 0 15px 35px -5px rgba(139, 92, 246, 0.35);
+        }
+
+        /* Neon matn va gradientlar */
+        .text-gradient {
+            background: linear-gradient(135deg, #a855f7 0%, #06b6d4 50%, #ec4899 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-size: 200% auto;
+            animation: gradientFlow 5s linear infinite;
+        }
+
+        @keyframes gradientFlow {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        /* Maxsus Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #05050a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: linear-gradient(180deg, #8b5cf6, #06b6d4);
+            border-radius: 999px;
+        }
+
+        /* 3D Canvaslar uchun */
+        #hero-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+        }
+
+        #studio-canvas-container canvas,
+        #space-game-canvas {
+            width: 100% !important;
+            height: 100% !important;
+            display: block;
+            border-radius: 1rem;
+        }
+
+        /* Yuklanish ekrani animatsiyasi */
+        .loader-ring {
+            border: 3px solid transparent;
+            border-top-color: #8b5cf6;
+            border-right-color: #06b6d4;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-[#05050a] dark:text-slate-100 antialiased selection:bg-purple-600 selection:text-white">
+
+    <!-- 1. LOADING ANIMATSIYASI -->
+    <div id="preloader" class="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#05050a] transition-opacity duration-700">
+        <div class="relative w-24 h-24 flex items-center justify-center mb-6">
+            <div class="loader-ring absolute inset-0"></div>
+            <div class="loader-ring absolute inset-2" style="animation-direction: reverse; animation-duration: 1.5s;"></div>
+            <span class="font-display font-black text-2xl text-gradient">N</span>
+        </div>
+        <h2 class="font-display text-xl tracking-[0.3em] text-white font-bold mb-2">NEXORA</h2>
+        <p id="loader-text" class="text-xs text-cyan-400 tracking-widest uppercase">Kvant tizimi yuklanmoqda...</p>
+    </div>
+
+    <!-- BILDIRISHNOMALAR (TOAST) KONTEYNERI -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-[90] flex flex-col gap-3 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- 2. NAVBAR (YUQORI NAVIGATSIYA PANELI) -->
+    <header id="navbar" class="fixed top-0 left-0 right-0 z-50 transition-all duration-300 py-4 px-4 sm:px-8">
+        <div class="max-w-7xl mx-auto glass-panel rounded-2xl px-4 sm:px-6 py-3 flex items-center justify-between">
+            <!-- Logotip -->
+            <a href="#home" onclick="navigateTo('main')" class="flex items-center gap-2.5 group">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-600 via-cyan-500 to-fuchsia-600 flex items-center justify-center shadow-lg shadow-purple-500/30 group-hover:scale-105 transition-transform">
+                    <i data-lucide="cpu" class="w-6 h-6 text-white"></i>
+                </div>
+                <span class="font-display font-black text-xl sm:text-2xl tracking-wider text-gradient">NEXORA</span>
+            </a>
+
+            <!-- Asosiy menyu (Desktop) -->
+            <nav class="hidden xl:flex items-center gap-6 text-sm font-medium">
+                <a href="#home" onclick="navigateTo('main')" class="nav-link hover:text-cyan-400 transition-colors" data-i18n="nav_home">Bosh sahifa</a>
+                <a href="#discoveries" onclick="navigateTo('main')" class="nav-link hover:text-cyan-400 transition-colors" data-i18n="nav_discoveries">Kashfiyotlar</a>
+                <a href="#interactive-world" onclick="navigateTo('main')" class="nav-link hover:text-cyan-400 transition-colors" data-i18n="nav_world">Interaktiv olam</a>
+                <a href="#mini-games" onclick="navigateTo('main')" class="nav-link hover:text-cyan-400 transition-colors" data-i18n="nav_games">Mini o‘yinlar</a>
+                <a href="#gallery" onclick="navigateTo('main')" class="nav-link hover:text-cyan-400 transition-colors" data-i18n="nav_gallery">Galereya</a>
+                <a href="#about" onclick="navigateTo('main')" class="nav-link hover:text-cyan-400 transition-colors" data-i18n="nav_about">Biz haqimizda</a>
+                <a href="#contact" onclick="navigateTo('main')" class="nav-link hover:text-cyan-400 transition-colors" data-i18n="nav_contact">Aloqa</a>
+            </nav>
+
+            <!-- O'ng taraf boshqaruv tugmalari -->
+            <div class="flex items-center gap-1.5 sm:gap-2.5">
+                <!-- Qidiruv tugmasi -->
+                <button onclick="openModal('search-modal')" title="Qidiruv" class="p-2.5 rounded-xl hover:bg-purple-500/20 text-slate-700 dark:text-slate-200 transition-colors">
+                    <i data-lucide="search" class="w-5 h-5"></i>
+                </button>
+
+                <!-- Bildirishnomalar tugmasi -->
+                <button onclick="openModal('notifications-modal')" title="Bildirishnomalar" class="relative p-2.5 rounded-xl hover:bg-purple-500/20 text-slate-700 dark:text-slate-200 transition-colors">
+                    <i data-lucide="bell" class="w-5 h-5"></i>
+                    <span id="notif-badge" class="absolute top-2 right-2 w-2 h-2 rounded-full bg-fuchsia-500 animate-ping"></span>
+                    <span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-fuchsia-500"></span>
+                </button>
+
+                <!-- Til sozlamalari -->
+                <div class="relative">
+                    <button onclick="toggleLangMenu()" title="Til sozlamalari" class="flex items-center gap-1 px-2.5 py-2 rounded-xl hover:bg-purple-500/20 text-xs font-bold uppercase tracking-wider border border-purple-500/30">
+                        <i data-lucide="globe" class="w-4 h-4 text-cyan-400"></i>
+                        <span id="current-lang-label">UZ</span>
+                    </button>
+                    <div id="lang-dropdown" class="hidden absolute right-0 mt-2 w-40 glass-panel rounded-xl p-1.5 shadow-2xl z-50">
+                        <button onclick="setLanguage('uz')" class="w-full text-left px-3 py-2 text-xs rounded-lg hover:bg-purple-500/20 flex items-center justify-between">
+                            <span>O‘zbek (Lotin)</span> <span class="text-cyan-400 font-bold">UZ</span>
+                        </button>
+                        <button onclick="setLanguage('uz_cyrl')" class="w-full text-left px-3 py-2 text-xs rounded-lg hover:bg-purple-500/20 flex items-center justify-between">
+                            <span>Ўзбек (Кирилл)</span> <span class="text-purple-400 font-bold">ЎЗ</span>
+                        </button>
+                        <button onclick="setLanguage('kaa')" class="w-full text-left px-3 py-2 text-xs rounded-lg hover:bg-purple-500/20 flex items-center justify-between">
+                            <span>Qaraqalpaqsha</span> <span class="text-fuchsia-400 font-bold">QQ</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Tungi / Kunduzgi rejim -->
+                <button onclick="toggleTheme()" title="Tungi/Kunduzgi rejim" class="p-2.5 rounded-xl hover:bg-purple-500/20 text-slate-700 dark:text-slate-200 transition-colors">
+                    <i id="theme-icon-sun" data-lucide="sun" class="w-5 h-5 hidden text-amber-400"></i>
+                    <i id="theme-icon-moon" data-lucide="moon" class="w-5 h-5 text-purple-400"></i>
+                </button>
+
+                <!-- Foydalanuvchi Profili tugmasi -->
+                <button onclick="openProfileModal()" class="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-xl bg-gradient-to-r from-purple-600/20 to-cyan-600/20 border border-purple-500/40 hover:border-cyan-400 transition-all">
+                    <span id="nav-user-avatar" class="text-lg">🚀</span>
+                    <span id="nav-user-name" class="hidden sm:inline text-xs font-semibold max-w-[90px] truncate">Mehmon</span>
+                    <span id="nav-user-points" class="text-[11px] font-display font-bold px-1.5 py-0.5 rounded-md bg-cyan-500/20 text-cyan-400">0</span>
+                </button>
+
+                <!-- Mobil Hamburger tugmasi -->
+                <button onclick="toggleMobileMenu()" class="xl:hidden p-2.5 rounded-xl hover:bg-purple-500/20">
+                    <i data-lucide="menu" class="w-6 h-6"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Mobil menyu -->
+        <div id="mobile-menu" class="hidden xl:hidden mt-2 max-w-7xl mx-auto glass-panel rounded-2xl p-4 flex-col gap-2">
+            <a href="#home" onclick="toggleMobileMenu(); navigateTo('main')" class="px-4 py-2.5 rounded-xl hover:bg-purple-500/20 font-medium" data-i18n="nav_home">Bosh sahifa</a>
+            <a href="#discoveries" onclick="toggleMobileMenu(); navigateTo('main')" class="px-4 py-2.5 rounded-xl hover:bg-purple-500/20 font-medium" data-i18n="nav_discoveries">Kashfiyotlar</a>
+            <a href="#interactive-world" onclick="toggleMobileMenu(); navigateTo('main')" class="px-4 py-2.5 rounded-xl hover:bg-purple-500/20 font-medium" data-i18n="nav_world">Interaktiv olam</a>
+            <a href="#mini-games" onclick="toggleMobileMenu(); navigateTo('main')" class="px-4 py-2.5 rounded-xl hover:bg-purple-500/20 font-medium" data-i18n="nav_games">Mini o‘yinlar</a>
+            <a href="#gallery" onclick="toggleMobileMenu(); navigateTo('main')" class="px-4 py-2.5 rounded-xl hover:bg-purple-500/20 font-medium" data-i18n="nav_gallery">Galereya</a>
+            <a href="#about" onclick="toggleMobileMenu(); navigateTo('main')" class="px-4 py-2.5 rounded-xl hover:bg-purple-500/20 font-medium" data-i18n="nav_about">Biz haqimizda</a>
+            <a href="#contact" onclick="toggleMobileMenu(); navigateTo('main')" class="px-4 py-2.5 rounded-xl hover:bg-purple-500/20 font-medium" data-i18n="nav_contact">Aloqa</a>
+            <button onclick="toggleMobileMenu(); navigateTo('404')" class="text-left px-4 py-2.5 rounded-xl hover:bg-fuchsia-500/20 text-fuchsia-400 font-medium">404 Kvant Sinovi</button>
+        </div>
+    </header>
+
+    <!-- ASOSIY SAHIFA KONTENTI -->
+    <main id="main-content">
+
+        <!-- 3. BOSH SAHIFA (HERO SECTION - 3D INTERAKTIV) -->
+        <section id="home" class="relative min-h-screen flex items-center justify-center overflow-hidden pt-24 pb-16 px-4">
+            <!-- 3D Three.js fon -->
+            <canvas id="hero-canvas"></canvas>
+            
+            <!-- Gradient nur effektlari -->
+            <div class="absolute top-1/4 left-1/4 w-72 h-72 bg-purple-600/20 rounded-full blur-[120px] pointer-events-none"></div>
+            <div class="absolute bottom-1/4 right-1/4 w-80 h-80 bg-cyan-500/20 rounded-full blur-[120px] pointer-events-none"></div>
+
+            <div class="relative z-10 max-w-5xl mx-auto text-center">
+                <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full glass-panel text-xs sm:text-sm font-medium text-cyan-400 mb-6 animate-float">
+                    <span class="w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span>
+                    <span data-i18n="hero_badge">KELAJAK TEXNOLOGIYALARI EKOTIZIMI — 2026</span>
+                </div>
+
+                <h1 class="font-display font-black text-5xl sm:text-7xl md:text-8xl tracking-tight mb-6 leading-tight">
+                    <span class="text-gradient">NEXORA</span>
+                </h1>
+
+                <p data-i18n="hero_subtitle" class="max-w-2xl mx-auto text-base sm:text-xl text-slate-600 dark:text-slate-300 mb-10 leading-relaxed">
+                    Sun’iy intellekt, kvant hisoblash, 3D interaktiv olam va kelajak kashfiyotlari birlashgan raqamli koinotga xush kelibsiz.
+                </p>
+
+                <div class="flex flex-wrap items-center justify-center gap-4">
+                    <a href="#discoveries" class="px-8 py-4 rounded-2xl bg-gradient-to-r from-purple-600 via-indigo-600 to-cyan-500 text-white font-bold text-sm sm:text-base shadow-lg shadow-purple-600/40 hover:scale-105 transition-all flex items-center gap-2">
+                        <span data-i18n="hero_cta">Olamga kirish</span>
+                        <i data-lucide="sparkles" class="w-5 h-5"></i>
+                    </a>
+                    <a href="#interactive-world" class="px-8 py-4 rounded-2xl glass-panel font-bold text-sm sm:text-base hover:border-cyan-400 transition-all flex items-center gap-2">
+                        <i data-lucide="box" class="w-5 h-5 text-cyan-400"></i>
+                        <span data-i18n="hero_3d_btn">3D Laboratoriya</span>
+                    </a>
+                </div>
+
+                <!-- Jonli ko'rsatkichlar -->
+                <div class="mt-16 grid grid-cols-2 sm:grid-cols-4 gap-4 max-w-3xl mx-auto">
+                    <div class="glass-panel rounded-2xl p-4">
+                        <div class="font-display font-bold text-2xl sm:text-3xl text-purple-400">16+</div>
+                        <div class="text-xs text-slate-500 dark:text-slate-400 mt-1">Ilmiy Kashfiyotlar</div>
+                    </div>
+                    <div class="glass-panel rounded-2xl p-4">
+                        <div class="font-display font-bold text-2xl sm:text-3xl text-cyan-400">3D</div>
+                        <div class="text-xs text-slate-500 dark:text-slate-400 mt-1">Real-Vaqt Dvigatel</div>
+                    </div>
+                    <div class="glass-panel rounded-2xl p-4">
+                        <div class="font-display font-bold text-2xl sm:text-3xl text-fuchsia-400">5 ta</div>
+                        <div class="text-xs text-slate-500 dark:text-slate-400 mt-1">Neyron O‘yinlar</div>
+                    </div>
+                    <div class="glass-panel rounded-2xl p-4">
+                        <div class="font-display font-bold text-2xl sm:text-3xl text-emerald-400">99.9%</div>
+                        <div class="text-xs text-slate-500 dark:text-slate-400 mt-1">Kvant Aniqlik</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pastga aylantirish animatsiyasi -->
+            <a href="#discoveries" class="absolute bottom-6 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1 text-xs text-slate-400 hover:text-cyan-400 transition-colors">
+                <span>Pastga aylantiring</span>
+                <div class="w-6 h-10 rounded-full border-2 border-purple-500/50 flex justify-center p-1">
+                    <div class="w-1.5 h-2.5 bg-cyan-400 rounded-full animate-bounce"></div>
+                </div>
+            </a>
+        </section>
+
+        <!-- 4. KASHFIYOTLAR BO'LIMI (16 TA INTERAKTIV LOYIHA) -->
+        <section id="discoveries" class="py-24 px-4 sm:px-8 relative">
+            <div class="max-w-7xl mx-auto">
+                <div class="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-6">
+                    <div>
+                        <span class="text-xs font-display font-bold tracking-widest text-cyan-400 uppercase">INNOVATSIYALAR BAZASI</span>
+                        <h2 class="font-display font-bold text-3xl sm:text-5xl mt-2">Kelajak <span class="text-gradient">Kashfiyotlari</span></h2>
+                    </div>
+
+                    <!-- Qidiruv inputi -->
+                    <div class="relative w-full md:w-80">
+                        <i data-lucide="search" class="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                        <input type="text" id="discovery-search" oninput="filterDiscoveries()" placeholder="Loyiha nomi yoki texnologiya..." class="w-full pl-11 pr-4 py-3 rounded-xl glass-panel text-sm focus:outline-none focus:border-cyan-400">
+                    </div>
+                </div>
+
+                <!-- Kategoriyalar filtri -->
+                <div id="category-filters" class="flex flex-wrap gap-2.5 mb-10">
+                    <button onclick="setDiscoveryCategory('Barchasi')" class="cat-btn active px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-purple-600 text-white shadow-lg shadow-purple-600/30 transition-all">Barchasi (16)</button>
+                    <button onclick="setDiscoveryCategory('Sun’iy Intellekt')" class="cat-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold glass-panel hover:border-cyan-400 transition-all">Sun’iy Intellekt</button>
+                    <button onclick="setDiscoveryCategory('Kvant Texnologiya')" class="cat-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold glass-panel hover:border-cyan-400 transition-all">Kvant Texnologiya</button>
+                    <button onclick="setDiscoveryCategory('Kosmos')" class="cat-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold glass-panel hover:border-cyan-400 transition-all">Kosmos</button>
+                    <button onclick="setDiscoveryCategory('Biotexnologiya')" class="cat-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold glass-panel hover:border-cyan-400 transition-all">Biotexnologiya</button>
+                    <button onclick="setDiscoveryCategory('Kiberxavfsizlik')" class="cat-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold glass-panel hover:border-cyan-400 transition-all">Kiberxavfsizlik</button>
+                </div>
+
+                <!-- 16 ta loyiha kartalari gridi -->
+                <div id="discoveries-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <!-- JavaScript orqali dinamik to'ldiriladi -->
+                </div>
+            </div>
+        </section>
+
+        <!-- 5. INTERAKTIV OLAM (3D LABORATORIYA) -->
+        <section id="interactive-world" class="py-24 px-4 sm:px-8 relative bg-gradient-to-b from-transparent via-purple-950/10 to-transparent">
+            <div class="max-w-7xl mx-auto">
+                <div class="text-center max-w-3xl mx-auto mb-12">
+                    <span class="text-xs font-display font-bold tracking-widest text-fuchsia-400 uppercase">3D REAL-VAQT SIMULYATSIYA</span>
+                    <h2 class="font-display font-bold text-3xl sm:text-5xl mt-2">Interaktiv <span class="text-gradient">Kvant Olam</span></h2>
+                    <p class="text-sm sm:text-base text-slate-500 dark:text-slate-400 mt-3">
+                        3D yadroni sichqoncha yoki barmoq bilan aylantiring, shaklini, energiya rangini va tebranish chastotasini boshqaring.
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 items-center">
+                    <!-- 3D Canvas maydoni -->
+                    <div class="lg:col-span-2 glass-panel rounded-3xl p-2 h-[380px] sm:h-[480px] relative overflow-hidden">
+                        <div id="studio-canvas-container" class="w-full h-full cursor-grab active:cursor-grabbing"></div>
+                        <div class="absolute bottom-4 left-4 right-4 flex items-center justify-between text-xs glass-panel px-4 py-2 rounded-xl pointer-events-none">
+                            <span class="text-cyan-400 font-semibold">● Sichqoncha bilan aylantiring</span>
+                            <span id="studio-fps" class="font-display text-purple-400">60 FPS | WebGL</span>
+                        </div>
+                    </div>
+
+                    <!-- 3D Boshqaruv paneli -->
+                    <div class="glass-panel rounded-3xl p-6 flex flex-col gap-6">
+                        <div>
+                            <h3 class="font-display font-bold text-lg mb-3 flex items-center gap-2">
+                                <i data-lucide="shapes" class="w-5 h-5 text-cyan-400"></i> Obyekt Shakli
+                            </h3>
+                            <div class="grid grid-cols-3 gap-2">
+                                <button onclick="change3DShape('torus')" class="shape-btn active py-2.5 px-2 rounded-xl text-xs font-semibold bg-purple-600 text-white">Kvant Tugun</button>
+                                <button onclick="change3DShape('icosahedron')" class="shape-btn py-2.5 px-2 rounded-xl text-xs font-semibold glass-panel hover:border-cyan-400">Kristall</button>
+                                <button onclick="change3DShape('sphere')" class="shape-btn py-2.5 px-2 rounded-xl text-xs font-semibold glass-panel hover:border-cyan-400">Neyron Shar</button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <h3 class="font-display font-bold text-lg mb-3 flex items-center gap-2">
+                                <i data-lucide="palette" class="w-5 h-5 text-fuchsia-400"></i> Energiya Rangi
+                            </h3>
+                            <div class="flex gap-3">
+                                <button onclick="change3DColor('#8b5cf6')" class="w-10 h-10 rounded-full bg-purple-500 ring-2 ring-white/50 hover:scale-110 transition-transform" title="Neon Binafsha"></button>
+                                <button onclick="change3DColor('#06b6d4')" class="w-10 h-10 rounded-full bg-cyan-500 ring-2 ring-white/50 hover:scale-110 transition-transform" title="Kiber Ko'k"></button>
+                                <button onclick="change3DColor('#ec4899')" class="w-10 h-10 rounded-full bg-pink-500 ring-2 ring-white/50 hover:scale-110 transition-transform" title="Plazma Pushti"></button>
+                                <button onclick="change3DColor('#10b981')" class="w-10 h-10 rounded-full bg-emerald-500 ring-2 ring-white/50 hover:scale-110 transition-transform" title="Bio Zumrad"></button>
+                                <button onclick="change3DColor('#f59e0b')" class="w-10 h-10 rounded-full bg-amber-500 ring-2 ring-white/50 hover:scale-110 transition-transform" title="Quyosh Oltini"></button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between text-xs font-semibold mb-2">
+                                <span>Aylanish Tezligi</span>
+                                <span id="speed-val" class="text-cyan-400">1.0x</span>
+                            </div>
+                            <input type="range" id="studio-speed" min="0" max="5" step="0.2" value="1" oninput="update3DSpeed(this.value)" class="w-full accent-purple-500">
+                        </div>
+
+                        <div class="flex items-center justify-between pt-2 border-t border-purple-500/20">
+                            <span class="text-sm font-medium">Karkas (Wireframe) rejimi</span>
+                            <button id="wireframe-toggle" onclick="toggle3DWireframe()" class="px-4 py-2 rounded-xl bg-cyan-500/20 text-cyan-400 border border-cyan-500/40 text-xs font-bold">YOQILGAN</button>
+                        </div>
+
+                        <button onclick="trigger3DPulse()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white font-bold text-sm shadow-lg shadow-fuchsia-600/30 hover:opacity-95 transition-opacity flex items-center justify-center gap-2">
+                            <i data-lucide="zap" class="w-4 h-4"></i> Kvant Impuls Yuborish (+5 ball)
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 6. MINI O'YINLAR (5 TA TO'LIQ ISHLAYDIGAN O'YIN) -->
+        <section id="mini-games" class="py-24 px-4 sm:px-8">
+            <div class="max-w-7xl mx-auto">
+                <div class="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-4">
+                    <div>
+                        <span class="text-xs font-display font-bold tracking-widest text-emerald-400 uppercase">NEYRON TRENAJYORLAR</span>
+                        <h2 class="font-display font-bold text-3xl sm:text-5xl mt-2">Futuristik <span class="text-gradient">Mini O‘yinlar</span></h2>
+                    </div>
+                    <div class="glass-panel px-5 py-3 rounded-2xl flex items-center gap-3">
+                        <i data-lucide="trophy" class="w-6 h-6 text-amber-400"></i>
+                        <div>
+                            <div class="text-xs text-slate-400">Umumiy O‘yin Ballaringiz</div>
+                            <div id="total-game-score" class="font-display font-bold text-lg text-cyan-400">0 ball</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 5 ta o'yin tanlash kartalari -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
+                    <button onclick="selectGame(1)" id="game-tab-1" class="game-tab glass-card p-5 rounded-2xl text-left border-2 border-purple-500">
+                        <div class="w-10 h-10 rounded-xl bg-purple-500/20 text-purple-400 flex items-center justify-center mb-3">
+                            <i data-lucide="crosshair" class="w-5 h-5"></i>
+                        </div>
+                        <h3 class="font-display font-bold text-sm mb-1">1. Kiber Reaksiya</h3>
+                        <p class="text-xs text-slate-400 mb-2">Neon nishonlarni 15 soniyada urib tushiring.</p>
+                        <div class="text-[11px] font-bold text-cyan-400">Rekord: <span id="rec-1">0</span></div>
+                    </button>
+
+                    <button onclick="selectGame(2)" id="game-tab-2" class="game-tab glass-card p-5 rounded-2xl text-left">
+                        <div class="w-10 h-10 rounded-xl bg-cyan-500/20 text-cyan-400 flex items-center justify-center mb-3">
+                            <i data-lucide="grid" class="w-5 h-5"></i>
+                        </div>
+                        <h3 class="font-display font-bold text-sm mb-1">2. Xotira Matritsasi</h3>
+                        <p class="text-xs text-slate-400 mb-2">Yongan kvant kataklarni eslab qoling.</p>
+                        <div class="text-[11px] font-bold text-cyan-400">Rekord: <span id="rec-2">0</span></div>
+                    </button>
+
+                    <button onclick="selectGame(3)" id="game-tab-3" class="game-tab glass-card p-5 rounded-2xl text-left">
+                        <div class="w-10 h-10 rounded-xl bg-fuchsia-500/20 text-fuchsia-400 flex items-center justify-center mb-3">
+                            <i data-lucide="rocket" class="w-5 h-5"></i>
+                        </div>
+                        <h3 class="font-display font-bold text-sm mb-1">3. Kosmik Parvoz</h3>
+                        <p class="text-xs text-slate-400 mb-2">Meteoritlardan chap/o‘ngga qoching.</p>
+                        <div class="text-[11px] font-bold text-cyan-400">Rekord: <span id="rec-3">0</span></div>
+                    </button>
+
+                    <button onclick="selectGame(4)" id="game-tab-4" class="game-tab glass-card p-5 rounded-2xl text-left">
+                        <div class="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center mb-3">
+                            <i data-lucide="key-round" class="w-5 h-5"></i>
+                        </div>
+                        <h3 class="font-display font-bold text-sm mb-1">4. Kvant Kod Buzar</h3>
+                        <p class="text-xs text-slate-400 mb-2">3 xonali maxfiy shifrni toping.</p>
+                        <div class="text-[11px] font-bold text-cyan-400">Rekord: <span id="rec-4">0</span></div>
+                    </button>
+
+                    <button onclick="selectGame(5)" id="game-tab-5" class="game-tab glass-card p-5 rounded-2xl text-left">
+                        <div class="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center mb-3">
+                            <i data-lucide="brain-circuit" class="w-5 h-5"></i>
+                        </div>
+                        <h3 class="font-display font-bold text-sm mb-1">5. Neyron Tezlik</h3>
+                        <p class="text-xs text-slate-400 mb-2">Tezkor mantiqiy hisob-kitob sinovi.</p>
+                        <div class="text-[11px] font-bold text-cyan-400">Rekord: <span id="rec-5">0</span></div>
+                    </button>
+                </div>
+
+                <!-- Faol o'yin arenasi -->
+                <div class="glass-panel rounded-3xl p-6 sm:p-8 min-h-[380px] flex flex-col justify-between">
+                    <!-- O'YIN 1: KIBER REAKSIYA -->
+                    <div id="game-panel-1" class="game-panel">
+                        <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
+                            <div>
+                                <h3 class="font-display font-bold text-xl text-purple-400">Kiber Reaksiya</h3>
+                                <p class="text-xs text-slate-400">Paydo bo‘lgan neon nishonlarga tez bosing!</p>
+                            </div>
+                            <div class="flex items-center gap-4">
+                                <span class="px-3 py-1.5 rounded-xl glass-panel text-sm font-bold">Vaqt: <span id="g1-time" class="text-fuchsia-400">15</span>s</span>
+                                <span class="px-3 py-1.5 rounded-xl glass-panel text-sm font-bold">Ball: <span id="g1-score" class="text-cyan-400">0</span></span>
+                                <button onclick="startGame1()" class="px-5 py-2 rounded-xl bg-purple-600 text-white text-xs font-bold hover:bg-purple-500">Boshlash / Qayta</button>
+                            </div>
+                        </div>
+                        <div id="g1-arena" class="relative w-full h-64 rounded-2xl bg-slate-950/70 border border-purple-500/30 overflow-hidden flex items-center justify-center">
+                            <p class="text-sm text-slate-400">O‘yinni boshlash uchun "Boshlash" tugmasini bosing</p>
+                        </div>
+                    </div>
+
+                    <!-- O'YIN 2: XOTIRA MATRITSASI -->
+                    <div id="game-panel-2" class="game-panel hidden">
+                        <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+                            <div>
+                                <h3 class="font-display font-bold text-xl text-cyan-400">Xotira Matritsasi</h3>
+                                <p id="g2-status" class="text-xs text-slate-400">Yongan kataklarni eslab qoling va takrorlang.</p>
+                            </div>
+                            <div class="flex items-center gap-4">
+                                <span class="px-3 py-1.5 rounded-xl glass-panel text-sm font-bold">Bosqich: <span id="g2-level" class="text-cyan-400">1</span></span>
+                                <button onclick="startGame2()" class="px-5 py-2 rounded-xl bg-cyan-600 text-white text-xs font-bold hover:bg-cyan-500">Yangi O‘yin</button>
+                            </div>
+                        </div>
+                        <div id="g2-grid" class="grid grid-cols-4 gap-3 max-w-xs mx-auto">
+                            <!-- 16 ta katak JS orqali yaratiladi -->
+                        </div>
+                    </div>
+
+                    <!-- O'YIN 3: KOSMIK PARVOZ -->
+                    <div id="game-panel-3" class="game-panel hidden">
+                        <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
+                            <div>
+                                <h3 class="font-display font-bold text-xl text-fuchsia-400">Kosmik Parvoz</h3>
+                                <p class="text-xs text-slate-400">Kemani boshqarish uchun tugmalardan yoki strelkalardan foydalaning.</p>
+                            </div>
+                            <div class="flex items-center gap-4">
+                                <span class="px-3 py-1.5 rounded-xl glass-panel text-sm font-bold">Ball: <span id="g3-score" class="text-cyan-400">0</span></span>
+                                <button onclick="startGame3()" class="px-5 py-2 rounded-xl bg-fuchsia-600 text-white text-xs font-bold hover:bg-fuchsia-500">Uchishni Boshlash</button>
+                            </div>
+                        </div>
+                        <div class="relative w-full h-64 rounded-2xl bg-slate-950 border border-fuchsia-500/30 overflow-hidden">
+                            <canvas id="space-game-canvas"></canvas>
+                        </div>
+                        <div class="flex justify-center gap-6 mt-4">
+                            <button onmousedown="moveShip(-1)" ontouchstart="moveShip(-1)" class="px-8 py-3 rounded-xl glass-panel font-bold active:bg-purple-600">◀ Chapga</button>
+                            <button onmousedown="moveShip(1)" ontouchstart="moveShip(1)" class="px-8 py-3 rounded-xl glass-panel font-bold active:bg-purple-600">O‘ngga ▶</button>
+                        </div>
+                    </div>
+
+                    <!-- O'YIN 4: KVANT KOD BUZAR -->
+                    <div id="game-panel-4" class="game-panel hidden">
+                        <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+                            <div>
+                                <h3 class="font-display font-bold text-xl text-emerald-400">Kvant Kod Buzar</h3>
+                                <p class="text-xs text-slate-400">100 dan 999 gacha bo‘lgan maxfiy tizim kodini toping.</p>
+                            </div>
+                            <button onclick="startGame4()" class="px-5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Kodni Yangilash</button>
+                        </div>
+                        <div class="max-w-md mx-auto text-center">
+                            <div id="g4-hint" class="p-4 rounded-2xl glass-panel text-sm font-semibold text-cyan-300 mb-4">
+                                Tizim tayyor! 3 xonali son kiriting.
+                            </div>
+                            <div class="flex gap-2 justify-center mb-4">
+                                <input type="number" id="g4-input" min="100" max="999" placeholder="Masalan: 542" class="w-40 px-4 py-3 rounded-xl glass-panel text-center font-display font-bold text-lg focus:outline-none border-emerald-500/40">
+                                <button onclick="checkGame4()" class="px-6 py-3 rounded-xl bg-emerald-600 text-white font-bold text-sm">Tekshirish</button>
+                            </div>
+                            <div class="text-xs text-slate-400">Urinishlar soni: <span id="g4-attempts" class="font-bold text-white">0</span></div>
+                        </div>
+                    </div>
+
+                    <!-- O'YIN 5: NEYRON TEZLIK -->
+                    <div id="game-panel-5" class="game-panel hidden">
+                        <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+                            <div>
+                                <h3 class="font-display font-bold text-xl text-amber-400">Neyron Tezlik</h3>
+                                <p class="text-xs text-slate-400">Hisoblash tezligingizni sinang. Har bir to‘g‘ri javob +15 ball!</p>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <span class="px-3 py-1.5 rounded-xl glass-panel text-sm font-bold">Ball: <span id="g5-score" class="text-amber-400">0</span></span>
+                                <button onclick="startGame5()" class="px-5 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold">Keyingi Misol</button>
+                            </div>
+                        </div>
+                        <div class="max-w-md mx-auto text-center">
+                            <div id="g5-question" class="font-display font-black text-3xl sm:text-4xl py-6 rounded-2xl glass-panel mb-6 text-gradient">
+                                18 × 4 + 12 = ?
+                            </div>
+                            <div id="g5-options" class="grid grid-cols-2 gap-3">
+                                <!-- Variantlar JS orqali -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 7. GALEREYA (FUTURISTIK RAQAMLI SAN'AT) -->
+        <section id="gallery" class="py-24 px-4 sm:px-8 relative">
+            <div class="max-w-7xl mx-auto">
+                <div class="text-center max-w-2xl mx-auto mb-12">
+                    <span class="text-xs font-display font-bold tracking-widest text-purple-400 uppercase">RAQAMLI KO‘RGAZMA</span>
+                    <h2 class="font-display font-bold text-3xl sm:text-5xl mt-2">NEXORA <span class="text-gradient">Galereyasi</span></h2>
+                    <p class="text-sm text-slate-400 mt-3">Kvant algoritmlar va neyron tarmoqlar yaratgan futuristik vizualizatsiyalar.</p>
+                </div>
+
+                <div id="gallery-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <!-- SVG va Gradient asosidagi futuristik san'at kartalari JS orqali yaratiladi -->
+                </div>
+            </div>
+        </section>
+
+        <!-- 8. BIZ HAQIMIZDA -->
+        <section id="about" class="py-24 px-4 sm:px-8 relative">
+            <div class="max-w-7xl mx-auto glass-panel rounded-3xl p-8 sm:p-12 overflow-hidden relative">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-10 items-center">
+                    <div>
+                        <span class="text-xs font-display font-bold tracking-widest text-cyan-400 uppercase">BIZNING MISSIYAMIZ</span>
+                        <h2 class="font-display font-bold text-3xl sm:text-4xl mt-2 mb-6">Kelajakni Bugun <span class="text-gradient">Yaratamiz</span></h2>
+                        <p class="text-slate-600 dark:text-slate-300 leading-relaxed mb-6">
+                            NEXORA — bu O‘zbekiston va Markaziy Osiyoda ilg‘or raqamli texnologiyalar, sun’iy intellekt, 3D vizuallashtirish hamda kvant hisoblash g‘oyalarini ommalashtiruvchi innovatsion platforma. Biz murakkab ilmiy tushunchalarni interaktiv va zavqli tajribaga aylantiramiz.
+                        </p>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div class="p-4 rounded-2xl bg-purple-500/10 border border-purple-500/20">
+                                <h4 class="font-display font-bold text-purple-400 text-lg">Innovatsiya</h4>
+                                <p class="text-xs text-slate-400 mt-1">Har bir loyiha kelajak standartlari asosida ishlab chiqiladi.</p>
+                            </div>
+                            <div class="p-4 rounded-2xl bg-cyan-500/10 border border-cyan-500/20">
+                                <h4 class="font-display font-bold text-cyan-400 text-lg">Ochiq Koinot</h4>
+                                <p class="text-xs text-slate-400 mt-1">Barcha foydalanuvchilar uchun bepul va interaktiv bilim bazasi.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="glass-card p-6 rounded-2xl text-center">
+                            <i data-lucide="cpu" class="w-8 h-8 text-purple-400 mx-auto mb-3"></i>
+                            <div class="font-display font-black text-2xl">128 Qubit</div>
+                            <div class="text-xs text-slate-400 mt-1">Simulyatsiya quvvati</div>
+                        </div>
+                        <div class="glass-card p-6 rounded-2xl text-center mt-6">
+                            <i data-lucide="users" class="w-8 h-8 text-cyan-400 mx-auto mb-3"></i>
+                            <div class="font-display font-black text-2xl">45,000+</div>
+                            <div class="text-xs text-slate-400 mt-1">Faol tadqiqotchilar</div>
+                        </div>
+                        <div class="glass-card p-6 rounded-2xl text-center">
+                            <i data-lucide="award" class="w-8 h-8 text-fuchsia-400 mx-auto mb-3"></i>
+                            <div class="font-display font-black text-2xl">12 ta</div>
+                            <div class="text-xs text-slate-400 mt-1">Xalqaro mukofotlar</div>
+                        </div>
+                        <div class="glass-card p-6 rounded-2xl text-center mt-6">
+                            <i data-lucide="shield-check" class="w-8 h-8 text-emerald-400 mx-auto mb-3"></i>
+                            <div class="font-display font-black text-2xl">256-bit</div>
+                            <div class="text-xs text-slate-400 mt-1">Kvant shifrlash</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 9. ALOQA BO'LIMI -->
+        <section id="contact" class="py-24 px-4 sm:px-8">
+            <div class="max-w-4xl mx-auto">
+                <div class="text-center mb-12">
+                    <span class="text-xs font-display font-bold tracking-widest text-fuchsia-400 uppercase">ALOQA MARKAZI</span>
+                    <h2 class="font-display font-bold text-3xl sm:text-5xl mt-2">Biz Bilan <span class="text-gradient">Bog‘laning</span></h2>
+                    <p class="text-sm text-slate-400 mt-2">G‘oyangiz yoki savolingiz bormi? Kvant pochta orqali xabar yuboring.</p>
+                </div>
+
+                <form id="contact-form" onsubmit="handleContactSubmit(event)" class="glass-panel rounded-3xl p-6 sm:p-10 space-y-6" novalidate>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider mb-2">Ismingiz *</label>
+                            <input type="text" id="contact-name" placeholder="Ismingizni kiriting" class="w-full px-4 py-3.5 rounded-xl glass-panel text-sm focus:outline-none focus:border-cyan-400">
+                            <p id="err-name" class="text-xs text-rose-400 mt-1 hidden">Iltimos, ismingizni kamida 2 ta harf bilan kiriting.</p>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider mb-2">Elektron pochta *</label>
+                            <input type="email" id="contact-email" placeholder="sizning@pochta.uz" class="w-full px-4 py-3.5 rounded-xl glass-panel text-sm focus:outline-none focus:border-cyan-400">
+                            <p id="err-email" class="text-xs text-rose-400 mt-1 hidden">To‘g‘ri elektron pochta manzilini kiriting.</p>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider mb-2">Mavzu</label>
+                        <select id="contact-topic" class="w-full px-4 py-3.5 rounded-xl glass-panel text-sm focus:outline-none focus:border-cyan-400 bg-transparent">
+                            <option value="Hamkorlik" class="bg-slate-900">Hamkorlik va Startaplar</option>
+                            <option value="Texnik savol" class="bg-slate-900">Texnik yordam</option>
+                            <option value="Yangi g'oya" class="bg-slate-900">Yangi kashfiyot taklifi</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider mb-2">Xabaringiz *</label>
+                        <textarea id="contact-message" rows="4" placeholder="Xabaringizni batafsil yozing..." class="w-full px-4 py-3.5 rounded-xl glass-panel text-sm focus:outline-none focus:border-cyan-400"></textarea>
+                        <p id="err-message" class="text-xs text-rose-400 mt-1 hidden">Xabar matni kamida 10 ta belgidan iborat bo‘lishi kerak.</p>
+                    </div>
+
+                    <button type="submit" class="w-full py-4 rounded-2xl bg-gradient-to-r from-purple-600 to-cyan-500 text-white font-bold text-sm sm:text-base shadow-lg shadow-purple-600/30 hover:opacity-95 transition-all flex items-center justify-center gap-2">
+                        <i data-lucide="send" class="w-4 h-4"></i> Xabarni Yuborish
+                    </button>
+                </form>
+            </div>
+        </section>
+    </main>
+
+    <!-- 10. MAXSUS 404 SAHIFA (DINAMIK KO'RINISH) -->
+    <section id="page-404" class="hidden min-h-screen flex items-center justify-center px-4 pt-20">
+        <div class="max-w-lg mx-auto text-center glass-panel p-10 rounded-3xl">
+            <div class="font-display font-black text-7xl sm:text-8xl text-gradient mb-4">404</div>
+            <h2 class="font-display font-bold text-2xl mb-3">Kvant Fazosida Adashdingiz</h2>
+            <p class="text-sm text-slate-400 mb-8">
+                Siz qidirayotgan koordinata boshqa o‘lchamga ko‘chirilgan yoki mavjud emas. Asosiy stansiyaga qayting.
+            </p>
+            <button onclick="navigateTo('main')" class="px-8 py-3.5 rounded-2xl bg-gradient-to-r from-purple-600 to-cyan-500 text-white font-bold text-sm">
+                Bosh Sahifaga Qaytish
+            </button>
+        </div>
+    </section>
+
+    <!-- FOOTER -->
+    <footer class="border-t border-purple-500/20 py-12 px-4 sm:px-8 mt-12">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
+            <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-purple-600 to-cyan-500 flex items-center justify-center">
+                    <i data-lucide="cpu" class="w-4 h-4 text-white"></i>
+                </div>
+                <span class="font-display font-bold text-lg text-gradient">NEXORA</span>
+            </div>
+            <p class="text-xs text-slate-400 text-center">
+                © 2026 NEXORA Kvant Ekotizimi. Barcha huquqlar himoyalangan. 100% O‘zbek tilida yaratilgan.
+            </p>
+            <div class="flex items-center gap-4 text-xs">
+                <button onclick="navigateTo('404')" class="text-slate-400 hover:text-cyan-400">404 Sahifa</button>
+                <a href="#home" onclick="navigateTo('main')" class="text-slate-400 hover:text-cyan-400">Yuqoriga ↑</a>
+            </div>
+        </div>
+    </footer>
+
+    <!-- ==================== MODALLAR ==================== -->
+
+    <!-- A. KASHFIYOT BATAFSIL MA'LUMOT MODALI -->
+    <div id="discovery-modal" class="fixed inset-0 z-[80] hidden items-center justify-center p-4 bg-black/75 backdrop-blur-md">
+        <div class="glass-panel rounded-3xl max-w-2xl w-full p-6 sm:p-8 relative max-h-[90vh] overflow-y-auto">
+            <button onclick="closeModal('discovery-modal')" class="absolute top-5 right-5 p-2 rounded-xl hover:bg-white/10">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+            <span id="modal-disc-cat" class="px-3 py-1 rounded-full text-xs font-bold bg-purple-500/20 text-purple-300 border border-purple-500/30">Kategoriya</span>
+            <h3 id="modal-disc-title" class="font-display font-bold text-2xl sm:text-3xl mt-3 mb-4">Loyiha nomi</h3>
+            <p id="modal-disc-desc" class="text-sm sm:text-base text-slate-300 leading-relaxed mb-6">Batafsil tavsif...</p>
+            
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6" id="modal-disc-specs">
+                <!-- Texnik ko'rsatkichlar -->
+            </div>
+
+            <div class="flex items-center justify-between pt-4 border-t border-purple-500/20">
+                <button id="modal-fav-btn" class="px-5 py-2.5 rounded-xl glass-panel text-sm font-semibold flex items-center gap-2 hover:border-fuchsia-400">
+                    <i data-lucide="heart" class="w-4 h-4"></i> <span>Sevimlilarga qo‘shish</span>
+                </button>
+                <button onclick="closeModal('discovery-modal')" class="px-6 py-2.5 rounded-xl bg-purple-600 text-white text-sm font-bold">Yopish</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- B. GLOBAL QIDIRUV MODALI -->
+    <div id="search-modal" class="fixed inset-0 z-[80] hidden items-start justify-center pt-24 p-4 bg-black/75 backdrop-blur-md">
+        <div class="glass-panel rounded-3xl max-w-xl w-full p-6 relative">
+            <div class="flex items-center gap-3 border-b border-purple-500/30 pb-3 mb-4">
+                <i data-lucide="search" class="w-5 h-5 text-cyan-400"></i>
+                <input type="text" id="global-search-input" oninput="runGlobalSearch(this.value)" placeholder="Kashfiyotlar, o‘yinlar yoki bo‘limlarni qidiring..." class="w-full bg-transparent text-sm sm:text-base focus:outline-none">
+                <button onclick="closeModal('search-modal')" class="p-1.5 rounded-lg hover:bg-white/10"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div id="global-search-results" class="max-h-72 overflow-y-auto space-y-2 text-sm">
+                <p class="text-xs text-slate-400 text-center py-6">Qidirish uchun kamida 2 ta harf yozing...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- C. BILDIRISHNOMALAR MODALI -->
+    <div id="notifications-modal" class="fixed inset-0 z-[80] hidden items-start justify-end pt-20 p-4 sm:pr-8 bg-black/50 backdrop-blur-sm">
+        <div class="glass-panel rounded-3xl max-w-sm w-full p-6 relative">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="font-display font-bold text-base flex items-center gap-2">
+                    <i data-lucide="bell" class="w-4 h-4 text-fuchsia-400"></i> Bildirishnomalar
+                </h3>
+                <button onclick="closeModal('notifications-modal')" class="p-1 rounded-lg hover:bg-white/10"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <div id="notifications-list" class="space-y-3 text-xs max-h-80 overflow-y-auto">
+                <!-- JS orqali to'ldiriladi -->
+            </div>
+        </div>
+    </div>
+
+    <!-- D. FOYDALANUVCHI PROFILI MODALI -->
+    <div id="profile-modal" class="fixed inset-0 z-[80] hidden items-center justify-center p-4 bg-black/75 backdrop-blur-md">
+        <div class="glass-panel rounded-3xl max-w-lg w-full p-6 sm:p-8 relative max-h-[90vh] overflow-y-auto">
+            <button onclick="closeModal('profile-modal')" class="absolute top-5 right-5 p-2 rounded-xl hover:bg-white/10">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+
+            <!-- Tizimga kirish / Ro'yxatdan o'tish yoki Profil ko'rinishi -->
+            <div id="profile-auth-view">
+                <h3 class="font-display font-bold text-2xl mb-2">NEXORA <span class="text-gradient">ID</span></h3>
+                <p class="text-xs text-slate-400 mb-6">Natijalaringiz va sevimli loyihalaringizni saqlash uchun tizimga kiring.</p>
+                
+                <form onsubmit="handleUserLogin(event)" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-semibold mb-1.5">Foydalanuvchi nomi *</label>
+                        <input type="text" id="auth-username" required placeholder="Masalan: Sardor_AI" class="w-full px-4 py-3 rounded-xl glass-panel text-sm focus:outline-none focus:border-cyan-400">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold mb-1.5">Unvon / Yo‘nalish</label>
+                        <input type="text" id="auth-title" placeholder="Kvant Tadqiqotchi" class="w-full px-4 py-3 rounded-xl glass-panel text-sm focus:outline-none focus:border-cyan-400">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold mb-1.5">Avatar tanlang</label>
+                        <div class="flex gap-2" id="avatar-selector">
+                            <button type="button" onclick="selectAvatar('🚀')" class="av-btn p-2.5 rounded-xl glass-panel text-xl border-cyan-400">🚀</button>
+                            <button type="button" onclick="selectAvatar('🤖')" class="av-btn p-2.5 rounded-xl glass-panel text-xl">🤖</button>
+                            <button type="button" onclick="selectAvatar('🧠')" class="av-btn p-2.5 rounded-xl glass-panel text-xl">🧠</button>
+                            <button type="button" onclick="selectAvatar('⚡')" class="av-btn p-2.5 rounded-xl glass-panel text-xl">⚡</button>
+                            <button type="button" onclick="selectAvatar('🌌')" class="av-btn p-2.5 rounded-xl glass-panel text-xl">🌌</button>
+                        </div>
+                    </div>
+                    <button type="submit" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-purple-600 to-cyan-500 text-white font-bold text-sm">
+                        Profilni Saqlash / Kirish
+                    </button>
+                </form>
+            </div>
+
+            <div id="profile-dashboard-view" class="hidden">
+                <div class="flex items-center gap-4 mb-6">
+                    <div id="prof-avatar-display" class="w-16 h-16 rounded-2xl bg-gradient-to-br from-purple-600 to-cyan-500 flex items-center justify-center text-3xl shadow-lg">🚀</div>
+                    <div>
+                        <h3 id="prof-name-display" class="font-display font-bold text-xl">Foydalanuvchi</h3>
+                        <p id="prof-title-display" class="text-xs text-cyan-400">Kvant Tadqiqotchi</p>
+                        <div class="mt-1 inline-block px-2.5 py-0.5 rounded-md bg-purple-500/20 text-purple-300 text-xs font-bold">
+                            Umumiy Ball: <span id="prof-points-display">0</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sevimlilar ro'yxati -->
+                <div class="mb-6">
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Sevimli Kashfiyotlar (<span id="fav-count">0</span>)</h4>
+                    <div id="prof-favorites-list" class="space-y-2 max-h-40 overflow-y-auto text-xs">
+                        <p class="text-slate-500">Hozircha sevimlilar yo‘q.</p>
+                    </div>
+                </div>
+
+                <div class="flex gap-3">
+                    <button onclick="switchProfileToEdit()" class="flex-1 py-2.5 rounded-xl glass-panel text-xs font-bold hover:border-cyan-400">Profilni Tahrirlash</button>
+                    <button onclick="logoutUser()" class="px-4 py-2.5 rounded-xl bg-rose-500/20 text-rose-400 border border-rose-500/30 text-xs font-bold">Chiqish</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- GALEREYA LIGHTBOX MODALI -->
+    <div id="lightbox-modal" class="fixed inset-0 z-[85] hidden items-center justify-center p-4 bg-black/85 backdrop-blur-lg">
+        <div class="glass-panel rounded-3xl max-w-2xl w-full p-6 relative text-center">
+            <button onclick="closeModal('lightbox-modal')" class="absolute top-4 right-4 p-2 rounded-xl hover:bg-white/10"><i data-lucide="x" class="w-5 h-5"></i></button>
+            <div id="lightbox-art" class="w-full h-72 rounded-2xl mb-4 flex items-center justify-center overflow-hidden"></div>
+            <h3 id="lightbox-title" class="font-display font-bold text-xl mb-1">San'at asari</h3>
+            <p id="lightbox-desc" class="text-xs text-slate-400">Tavsif</p>
+        </div>
+    </div>
+
+    <!-- JAVASCRIPT MANTIQI -->
+    <script>
+        // ==================== 1. MA'LUMOTLAR BAZASI (16 TA KASHFIYOT) ====================
+        const DISCOVERIES_DATA = [
+            { id: 1, title: "AetherMind AGI", category: "Sun’iy Intellekt", short: "O‘z-o‘zini rivojlantiruvchi neyron arxitektura.", full: "AetherMind AGI — inson miyasi sinapslarini 1:1 nisbatda modellashtiruvchi yangi avlod sun’iy intellekt tizimi. U murakkab ilmiy muammolarni soniyalar ichida yechadi.", specs: ["10 Trillion Parametr", "0.02ms Javob", "Kvant Xotira"], icon: "brain" },
+            { id: 2, title: "QubitCore X-9", category: "Kvant Texnologiya", short: "Xona haroratida ishlovchi kvant protsessor.", full: "An’anaviy kvant kompyuterlardan farqli o‘laroq, QubitCore X-9 o‘ta sovuq haroratni talab qilmaydi va oddiy server markazlarida ishlay oladi.", specs: ["512 Qubit", "24°C Ishlash harorati", "99.98% Barqarorlik"], icon: "cpu" },
+            { id: 3, title: "Helios Orbital Lift", category: "Kosmos", short: "Yerdan orbitaga yuk tashuvchi elektromagnit tizim.", full: "Grafen nanotolalaridan qurilgan kosmik lift raketa yoqilg‘isisiz orbitaga 50 tonnagacha yukni xavfsiz olib chiqish imkonini beradi.", specs: ["36,000 km Balandlik", "Grafen Kabel", "0% Uglerod izi"], icon: "rocket" },
+            { id: 4, title: "NanoHeal BioBot", category: "Biotexnologiya", short: "Qon tomirlarini tozalovchi mikroskopik robotlar.", full: "DNK asosida dasturlashtirilgan nanorobotlar organizmdagi zararlangan hujayralarni aniqlab, ularni molekulyar darajada tiklaydi.", specs: ["50 Nanometr o‘lcham", "Bio-parchalanuvchi", "99.4% Aniqlik"], icon: "dna" },
+            { id: 5, title: "Aegis Quantum Shield", category: "Kiberxavfsizlik", short: "Buzib bo‘lmaydigan kvant kriptografiya tarmog‘i.", full: "Fotonlarning kvant chigallashuvi asosida ishlovchi aloqa protokoli har qanday tashqi tinglash urinishini bir zumda bloklaydi.", specs: ["QKD Protokol", "2048-bit Kvant kalit", "Real-vaqt himoya"], icon: "shield" },
+            { id: 6, title: "NeuroLink Vision", category: "Sun’iy Intellekt", short: "Ko‘rish qobiliyatini tiklovchi neyro-implant.", full: "To‘g‘ridan-to‘g‘ri ko‘rish nerviga ulanuvchi optik chip atrofdagi tasvirlarni yuqori aniqlikda miyaga uzatadi.", specs: ["8K Optik Sensor", "Simsiz Quvvat", "Bio-moslashuvchan"], icon: "eye" },
+            { id: 7, title: "ChronoSync Atom Soati", category: "Kvant Texnologiya", short: "15 milliard yilda 1 soniya adashadigan soat.", full: "Stronsiy atomlari tebranishiga asoslangan ushbu qurilma kosmik navigatsiya va gravitatsiya to‘lqinlarini o‘lchashda qo‘llaniladi.", specs: ["10^-19 Aniqlik", "Lazer Sovutish", "GPS-3 Tayanchi"], icon: "clock" },
+            { id: 8, title: "Mars TerraDome", category: "Kosmos", short: "Qizil sayyorada avtonom yashash gumbazi.", full: "Mars tuprog‘idan 3D-printerda chop etiladigan va radiatsiyadan himoyalovchi yopiq ekotizimli shahar moduli.", specs: ["Yopiq Kislorod Sikli", "Radiatsiya Qalqoni", "Gidroponik Bog‘"], icon: "globe" },
+            { id: 9, title: "SynthGen Organ", category: "Biotexnologiya", short: "3D bioprinterda yaratilgan sun’iy yurak.", full: "Bemorning o‘z ildiz hujayralaridan chop etiladigan organlar immun tizimi tomonidan rad etilish xavfini nolga tushiradi.", specs: ["100% Bio-moslik", "48 soatda tayyor", "Ildiz Hujayra"], icon: "heart-pulse" },
+            { id: 10, title: "ZeroTrust Phantom", category: "Kiberxavfsizlik", short: "Hujumchilarni chalg‘ituvchi virtual labirint.", full: "Kiberhujumchini haqiqiy serverdan ajratib, sun’iy yaratilgan soxta tizim ichida ushlab turuvchi avtonom AI tuzog‘i.", specs: ["Avtonom AI Tuzoq", "0.1ms Izolyatsiya", "To‘liq Audit"], icon: "lock" },
+            { id: 11, title: "VoxLingua Universal", category: "Sun’iy Intellekt", short: "Barcha tillarni real vaqtda tarjima qiluvchi chip.", full: "Gapiruvchining ovoz tembri va hissiyotini saqlagan holda 140 dan ortiq tilga kechikishsiz tarjima qiladi.", specs: ["140+ Til", "Ovoz Klonlash", "Oflayn Rejim"], icon: "languages" },
+            { id: 12, title: "PlasmaDrive Ion", category: "Kosmos", short: "Marsga 39 kunda yetkazuvchi plazma dvigateli.", full: "Magnit maydon yordamida qizdirilgan plazmani tezlatish orqali kosmik kemalarga misli ko‘rilmagan tezlik beradi.", specs: ["200 km/s Tezlik", "Vodorod Yoqilg‘i", "Uzoq Masofa"], icon: "flame" },
+            { id: 13, title: "CryoVault GenBank", category: "Biotexnologiya", short: "Yo‘qolib borayotgan turlar DNK arxivi.", full: "Sayyoramizdagi barcha noyob o‘simlik va hayvonlarning genetik kodlarini raqamli va biologik holda saqlovchi majmua.", specs: ["10 Million Tur", "-196°C Saqlash", "Bulutli DNK"], icon: "database" },
+            { id: 14, title: "HoloLens Matrix", category: "Kvant Texnologiya", short: "Ko‘zoynaksiz havoda ko‘rinuvchi 3D gologramma.", full: "Lazer plazmasi va ultratovush to‘lqinlari yordamida havoda ushlab ko‘rish mumkin bo‘lgan 3D obyektlar hosil qiladi.", specs: ["360° Ko‘rish", "Taktil Sezgi", "120Hz Yangilanish"], icon: "box" },
+            { id: 15, title: "CyberSentinel AI", category: "Kiberxavfsizlik", short: "Global tarmoq tahdidlarini bashorat qiluvchi tizim.", full: "Kuniga 50 milliard tarmoq paketini tahlil qilib, zararli dasturlarni ular ishga tushishidan oldin zararsizlantiradi.", specs: ["50B Paket/kun", "Bashoratli Tahlil", "Bulutli Himoya"], icon: "radar" },
+            { id: 16, title: "Dyson Swarm Mini", category: "Kosmos", short: "Quyosh energiyasini yig‘uvchi orbital sun’iy yo‘ldoshlar.", full: "Quyosh nurini lazer orqali Yerdagi qabul stansiyalariga uzluksiz uzatuvchi avtonom energiya tarmog‘i.", specs: ["10 Gigavatt Quvvat", "24/7 Energiya", "Lazer Uzatish"], icon: "sun" }
+        ];
+
+        const GALLERY_DATA = [
+            { title: "Kvant Singulyarlik", desc: "Binafsha va ko‘k kvant to‘lqinlarining to‘qnashuvi.", colors: ["#7c3aed", "#06b6d4", "#05050a"] },
+            { title: "Neyron Tumanlik", desc: "Sun’iy intellekt tafakkurining vizual xaritasi.", colors: ["#d946ef", "#3b82f6", "#090d16"] },
+            { title: "Kiber Horizon 2099", desc: "Kelajak megapolisining neon nurlari.", colors: ["#06b6d4", "#10b981", "#05050a"] },
+            { title: "Golografik DNK", desc: "Raqamli va biologik hayotning uyg‘unligi.", colors: ["#8b5cf6", "#ec4899", "#0f172a"] },
+            { title: "Orbital Darvoza", desc: "Galaktikalararo sayohat stansiyasi.", colors: ["#f59e0b", "#8b5cf6", "#05050a"] },
+            { title: "Kvant Kristall", desc: "Vaqt va makon o‘lchovlarini birlashtiruvchi yadro.", colors: ["#3b82f6", "#d946ef", "#05050a"] }
+        ];
+
+        // Ko'p tilli lug'at
+        const TRANSLATIONS = {
+            uz: {
+                nav_home: "Bosh sahifa",
+                nav_discoveries: "Kashfiyotlar",
+                nav_world: "Interaktiv olam",
+                nav_games: "Mini o‘yinlar",
+                nav_gallery: "Galereya",
+                nav_about: "Biz haqimizda",
+                nav_contact: "Aloqa",
+                hero_badge: "KELAJAK TEXNOLOGIYALARI EKOTIZIMI — 2026",
+                hero_subtitle: "Sun’iy intellekt, kvant hisoblash, 3D interaktiv olam va kelajak kashfiyotlari birlashgan raqamli koinotga xush kelibsiz.",
+                hero_cta: "Olamga kirish",
+                hero_3d_btn: "3D Laboratoriya"
+            },
+            uz_cyrl: {
+                nav_home: "Бош саҳифа",
+                nav_discoveries: "Кашфиётлар",
+                nav_world: "Интерактив олам",
+                nav_games: "Мини ўйинлар",
+                nav_gallery: "Галерея",
+                nav_about: "Биз ҳақимизда",
+                nav_contact: "Алоқа",
+                hero_badge: "КЕЛАЖАК ТЕХНОЛОГИЯЛАРИ ЭКОТИЗИМИ — 2026",
+                hero_subtitle: "Сунъий интеллект, квант ҳисоблаш, 3D интерактив олам ва келажак кашфиётлари бирлашган рақамли коинотга хуш келибсиз.",
+                hero_cta: "Оламга кириш",
+                hero_3d_btn: "3D Лаборатория"
+            },
+            kaa: {
+                nav_home: "Bas bet",
+                nav_discoveries: "Ashılıwlar",
+                nav_world: "Interaktiv álem",
+                nav_games: "Mini oyınlar",
+                nav_gallery: "Galereya",
+                nav_about: "Biz haqqımızda",
+                nav_contact: "Baylanıs",
+                hero_badge: "KELESHEK TEXNOLOGIYALARI EKOSISTEMASI — 2026",
+                hero_subtitle: "Jasandı intellekt, kvant esaplaw, 3D interaktiv álem hám keleshek ashılıwları birlesken sanlı álemge xosh kelipsiz.",
+                hero_cta: "Álemge kiriw",
+                hero_3d_btn: "3D Laboratoriya"
+            }
+        };
+
+        // ==================== 2. STATE VA LOCALSTORAGE BOSHQARUVI ====================
+        let appState = {
+            user: JSON.parse(localStorage.getItem('nexora_user')) || null,
+            points: parseInt(localStorage.getItem('nexora_points')) || 0,
+            favorites: JSON.parse(localStorage.getItem('nexora_favorites')) || [1, 2],
+            records: JSON.parse(localStorage.getItem('nexora_records')) || { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+            theme: localStorage.getItem('nexora_theme') || 'dark',
+            lang: localStorage.getItem('nexora_lang') || 'uz',
+            notifications: [
+                { id: 1, title: "NEXORA 2.6 ishga tushdi!", time: "Hozirgina", desc: "Yangi 3D kvant yadro va 5 ta mini o‘yin faollashtirildi." },
+                { id: 2, title: "Kunlik bonus tayyor", time: "5 daqiqa oldin", desc: "3D laboratoriyada impuls yuborib +5 ball oling." },
+                { id: 3, title: "16 ta yangi kashfiyot", time: "1 soat oldin", desc: "Sun’iy intellekt va kosmos bo‘limi yangilandi." }
+            ],
+            selectedCategory: 'Barchasi',
+            selectedAvatar: '🚀'
+        };
+
+        function saveState() {
+            localStorage.setItem('nexora_user', JSON.stringify(appState.user));
+            localStorage.setItem('nexora_points', appState.points);
+            localStorage.setItem('nexora_favorites', JSON.stringify(appState.favorites));
+            localStorage.setItem('nexora_records', JSON.stringify(appState.records));
+            localStorage.setItem('nexora_theme', appState.theme);
+            localStorage.setItem('nexora_lang', appState.lang);
+            updateUIStats();
+        }
+
+        function addPoints(amount, reason = "") {
+            appState.points += amount;
+            saveState();
+            if (reason) {
+                showToast(`+${amount} ball: ${reason}`, 'success');
+            }
+        }
+
+        function updateUIStats() {
+            document.getElementById('nav-user-points').textContent = appState.points;
+            document.getElementById('total-game-score').textContent = `${appState.points} ball`;
+            
+            if (appState.user) {
+                document.getElementById('nav-user-name').textContent = appState.user.name;
+                document.getElementById('nav-user-avatar').textContent = appState.user.avatar;
+            } else {
+                document.getElementById('nav-user-name').textContent = "Mehmon";
+                document.getElementById('nav-user-avatar').textContent = "🚀";
+            }
+
+            for (let i = 1; i <= 5; i++) {
+                const el = document.getElementById(`rec-${i}`);
+                if (el) el.textContent = appState.records[i] || 0;
+            }
+        }
+
+        // ==================== 3. TOAST BILDIRISHNOMALAR ====================
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'border-emerald-500/50 text-emerald-300',
+                error: 'border-rose-500/50 text-rose-300',
+                info: 'border-cyan-500/50 text-cyan-300'
+            };
+            toast.className = `pointer-events-auto glass-panel rounded-2xl px-4 py-3 text-xs sm:text-sm font-medium flex items-center justify-between gap-3 border ${colors[type] || colors.info} transition-all duration-300 translate-y-2 opacity-0`;
+            toast.innerHTML = `
+                <span>${message}</span>
+                <button onclick="this.parentElement.remove()" class="opacity-70 hover:opacity-100">✕</button>
+            `;
+            container.appendChild(toast);
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        // ==================== 4. MAVZU (DARK/LIGHT) VA TIL SOZLAMALARI ====================
+        function applyTheme() {
+            const html = document.documentElement;
+            const sun = document.getElementById('theme-icon-sun');
+            const moon = document.getElementById('theme-icon-moon');
+            if (appState.theme === 'dark') {
+                html.classList.add('dark');
+                sun.classList.add('hidden');
+                moon.classList.remove('hidden');
+            } else {
+                html.classList.remove('dark');
+                sun.classList.remove('hidden');
+                moon.classList.add('hidden');
+            }
+        }
+
+        function toggleTheme() {
+            appState.theme = appState.theme === 'dark' ? 'light' : 'dark';
+            applyTheme();
+            saveState();
+            showToast(appState.theme === 'dark' ? "Tungi koinot rejimi yoqildi" : "Kunduzgi yorug‘ rejim yoqildi");
+        }
+
+        function toggleLangMenu() {
+            document.getElementById('lang-dropdown').classList.toggle('hidden');
+        }
+
+        function setLanguage(lang) {
+            appState.lang = lang;
+            document.getElementById('lang-dropdown').classList.add('hidden');
+            const labels = { uz: 'UZ', uz_cyrl: 'ЎЗ', kaa: 'QQ' };
+            document.getElementById('current-lang-label').textContent = labels[lang];
+            
+            const dict = TRANSLATIONS[lang] || TRANSLATIONS.uz;
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (dict[key]) el.textContent = dict[key];
+            });
+            saveState();
+            showToast("Interfeys tili o‘zgartirildi");
+        }
+
+        // ==================== 5. NAVIGATSIYA VA MODALLAR ====================
+        function navigateTo(view) {
+            const main = document.getElementById('main-content');
+            const page404 = document.getElementById('page-404');
+            if (view === '404') {
+                main.classList.add('hidden');
+                page404.classList.remove('hidden');
+                window.scrollTo(0, 0);
+            } else {
+                page404.classList.add('hidden');
+                main.classList.remove('hidden');
+            }
+        }
+
+        function toggleMobileMenu() {
+            const menu = document.getElementById('mobile-menu');
+            menu.classList.toggle('hidden');
+            menu.classList.toggle('flex');
+        }
+
+        function openModal(id) {
+            const modal = document.getElementById(id);
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            if (id === 'notifications-modal') renderNotifications();
+            if (id === 'search-modal') setTimeout(() => document.getElementById('global-search-input').focus(), 100);
+        }
+
+        function closeModal(id) {
+            const modal = document.getElementById(id);
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // ==================== 6. KASHFIYOTLARNI RENDER QILISH VA FILTRLASH ====================
+        function renderDiscoveries() {
+            const grid = document.getElementById('discoveries-grid');
+            const query = document.getElementById('discovery-search').value.toLowerCase().trim();
+            
+            const filtered = DISCOVERIES_DATA.filter(item => {
+                const matchCat = appState.selectedCategory === 'Barchasi' || item.category === appState.selectedCategory;
+                const matchQuery = item.title.toLowerCase().includes(query) || item.short.toLowerCase().includes(query) || item.category.toLowerCase().includes(query);
+                return matchCat && matchQuery;
+            });
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `<div class="col-span-full text-center py-12 glass-panel rounded-3xl text-slate-400">So‘rovingiz bo‘yicha kashfiyot topilmadi.</div>`;
+                return;
+            }
+
+            grid.innerHTML = filtered.map(item => {
+                const isFav = appState.favorites.includes(item.id);
+                return `
+                    <div class="glass-card rounded-3xl p-6 flex flex-col justify-between cursor-pointer group" onclick="openDiscoveryDetail(${item.id})">
+                        <div>
+                            <div class="flex items-center justify-between mb-4">
+                                <span class="text-[11px] font-bold px-3 py-1 rounded-full bg-purple-500/15 text-purple-400 border border-purple-500/25">${item.category}</span>
+                                <button onclick="event.stopPropagation(); toggleFavorite(${item.id})" class="p-2 rounded-xl hover:bg-white/10 transition-colors ${isFav ? 'text-fuchsia-500' : 'text-slate-400'}">
+                                    <i data-lucide="heart" class="w-4 h-4 ${isFav ? 'fill-current' : ''}"></i>
+                                </button>
+                            </div>
+                            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-purple-600/20 to-cyan-500/20 border border-cyan-500/30 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+                                <i data-lucide="${item.icon}" class="w-6 h-6 text-cyan-400"></i>
+                            </div>
+                            <h3 class="font-display font-bold text-lg mb-2 group-hover:text-cyan-400 transition-colors">${item.title}</h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed mb-4">${item.short}</p>
+                        </div>
+                        <div class="flex items-center justify-between pt-3 border-t border-purple-500/15 text-xs font-semibold text-cyan-400">
+                            <span>Batafsil ko‘rish</span>
+                            <span>→</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function setDiscoveryCategory(cat) {
+            appState.selectedCategory = cat;
+            document.querySelectorAll('.cat-btn').forEach(btn => {
+                if (btn.textContent.startsWith(cat)) {
+                    btn.className = "cat-btn active px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-purple-600 text-white shadow-lg shadow-purple-600/30 transition-all";
+                } else {
+                    btn.className = "cat-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold glass-panel hover:border-cyan-400 transition-all";
+                }
+            });
+            renderDiscoveries();
+        }
+
+        function filterDiscoveries() {
+            renderDiscoveries();
+        }
+
+        function toggleFavorite(id) {
+            const idx = appState.favorites.indexOf(id);
+            if (idx === -1) {
+                appState.favorites.push(id);
+                showToast("Sevimlilarga qo‘shildi!", "success");
+            } else {
+                appState.favorites.splice(idx, 1);
+                showToast("Sevimlilardan olib tashlandi", "info");
+            }
+            saveState();
+            renderDiscoveries();
+        }
+
+        function openDiscoveryDetail(id) {
+            const item = DISCOVERIES_DATA.find(d => d.id === id);
+            if (!item) return;
+            document.getElementById('modal-disc-cat').textContent = item.category;
+            document.getElementById('modal-disc-title').textContent = item.title;
+            document.getElementById('modal-disc-desc').textContent = item.full;
+            
+            document.getElementById('modal-disc-specs').innerHTML = item.specs.map(s => `
+                <div class="p-3 rounded-2xl bg-purple-500/10 border border-purple-500/20 text-center">
+                    <div class="text-xs font-bold text-cyan-400">${s}</div>
+                </div>
+            `).join('');
+
+            const favBtn = document.getElementById('modal-fav-btn');
+            const isFav = appState.favorites.includes(item.id);
+            favBtn.innerHTML = `<i data-lucide="heart" class="w-4 h-4 ${isFav ? 'text-fuchsia-500 fill-current' : ''}"></i> <span>${isFav ? 'Sevimlilarda mavjud' : 'Sevimlilarga qo‘shish'}</span>`;
+            favBtn.onclick = () => {
+                toggleFavorite(item.id);
+                openDiscoveryDetail(item.id);
+            };
+
+            openModal('discovery-modal');
+            lucide.createIcons();
+        }
+
+        // ==================== 7. GLOBAL QIDIRUV VA BILDIRISHNOMALAR ====================
+        function runGlobalSearch(val) {
+            const container = document.getElementById('global-search-results');
+            const q = val.toLowerCase().trim();
+            if (q.length < 2) {
+                container.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">Qidirish uchun kamida 2 ta harf yozing...</p>`;
+                return;
+            }
+            const matches = DISCOVERIES_DATA.filter(d => d.title.toLowerCase().includes(q) || d.category.toLowerCase().includes(q) || d.short.toLowerCase().includes(q));
+            if (matches.length === 0) {
+                container.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">Hech narsa topilmadi.</p>`;
+                return;
+            }
+            container.innerHTML = matches.map(m => `
+                <div onclick="closeModal('search-modal'); openDiscoveryDetail(${m.id})" class="p-3 rounded-xl hover:bg-purple-500/20 cursor-pointer flex items-center justify-between">
+                    <div>
+                        <div class="font-bold text-cyan-400">${m.title}</div>
+                        <div class="text-xs text-slate-400">${m.short}</div>
+                    </div>
+                    <span class="text-[10px] px-2 py-1 rounded bg-purple-500/20">${m.category}</span>
+                </div>
+            `).join('');
+        }
+
+        function renderNotifications() {
+            const list = document.getElementById('notifications-list');
+            list.innerHTML = appState.notifications.map(n => `
+                <div class="p-3 rounded-2xl bg-purple-500/10 border border-purple-500/20">
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="font-bold text-cyan-400">${n.title}</span>
+                        <span class="text-[10px] text-slate-400">${n.time}</span>
+                    </div>
+                    <p class="text-slate-300 leading-relaxed">${n.desc}</p>
+                </div>
+            `).join('');
+            document.getElementById('notif-badge').classList.add('hidden');
+        }
+
+        // ==================== 8. GALEREYA ====================
+        function renderGallery() {
+            const grid = document.getElementById('gallery-grid');
+            grid.innerHTML = GALLERY_DATA.map((art, idx) => `
+                <div onclick="openLightbox(${idx})" class="glass-card rounded-3xl overflow-hidden cursor-pointer group">
+                    <div class="h-52 w-full relative flex items-center justify-center overflow-hidden" style="background: radial-gradient(circle at 30% 30%, ${art.colors[0]}, ${art.colors[1]}, ${art.colors[2]});">
+                        <svg class="w-36 h-36 opacity-80 group-hover:scale-125 group-hover:rotate-12 transition-transform duration-700" viewBox="0 0 100 100" fill="none">
+                            <circle cx="50" cy="50" r="38" stroke="white" stroke-width="0.8" stroke-dasharray="4 3"/>
+                            <polygon points="50,12 85,72 15,72" stroke="cyan" stroke-width="1" fill="rgba(255,255,255,0.08)"/>
+                            <circle cx="50" cy="50" r="14" stroke="#f0abfc" stroke-width="1.5"/>
+                        </svg>
+                    </div>
+                    <div class="p-5">
+                        <h3 class="font-display font-bold text-base mb-1">${art.title}</h3>
+                        <p class="text-xs text-slate-400">${art.desc}</p>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function openLightbox(idx) {
+            const art = GALLERY_DATA[idx];
+            const box = document.getElementById('lightbox-art');
+            box.style.background = `radial-gradient(circle at center, ${art.colors[0]}, ${art.colors[1]}, ${art.colors[2]})`;
+            box.innerHTML = `
+                <svg class="w-48 h-48 animate-spin" style="animation-duration: 20s;" viewBox="0 0 100 100" fill="none">
+                    <circle cx="50" cy="50" r="42" stroke="white" stroke-width="1" stroke-dasharray="6 4"/>
+                    <polygon points="50,10 88,75 12,75" stroke="cyan" stroke-width="1.2" fill="rgba(255,255,255,0.1)"/>
+                    <circle cx="50" cy="50" r="18" stroke="#f0abfc" stroke-width="1.5"/>
+                </svg>
+            `;
+            document.getElementById('lightbox-title').textContent = art.title;
+            document.getElementById('lightbox-desc').textContent = art.desc;
+            openModal('lightbox-modal');
+        }
+
+        // ==================== 9. FOYDALANUVCHI PROFILI ====================
+        function selectAvatar(emoji) {
+            appState.selectedAvatar = emoji;
+            document.querySelectorAll('.av-btn').forEach(b => {
+                b.classList.toggle('border-cyan-400', b.textContent === emoji);
+                b.classList.toggle('bg-purple-500/30', b.textContent === emoji);
+            });
+        }
+
+        function openProfileModal() {
+            const authView = document.getElementById('profile-auth-view');
+            const dashView = document.getElementById('profile-dashboard-view');
+
+            if (appState.user) {
+                authView.classList.add('hidden');
+                dashView.classList.remove('hidden');
+                document.getElementById('prof-avatar-display').textContent = appState.user.avatar;
+                document.getElementById('prof-name-display').textContent = appState.user.name;
+                document.getElementById('prof-title-display').textContent = appState.user.title;
+                document.getElementById('prof-points-display').textContent = appState.points;
+                
+                const favList = document.getElementById('prof-favorites-list');
+                document.getElementById('fav-count').textContent = appState.favorites.length;
+                if (appState.favorites.length === 0) {
+                    favList.innerHTML = `<p class="text-slate-500">Hozircha sevimlilar yo‘q.</p>`;
+                } else {
+                    favList.innerHTML = appState.favorites.map(id => {
+                        const d = DISCOVERIES_DATA.find(item => item.id === id);
+                        return d ? `<div class="p-2.5 rounded-xl bg-purple-500/10 flex justify-between items-center"><span>${d.title}</span><span class="text-[10px] text-cyan-400">${d.category}</span></div>` : '';
+                    }).join('');
+                }
+            } else {
+                dashView.classList.add('hidden');
+                authView.classList.remove('hidden');
+            }
+            openModal('profile-modal');
+        }
+
+        function handleUserLogin(e) {
+            e.preventDefault();
+            const name = document.getElementById('auth-username').value.trim();
+            const title = document.getElementById('auth-title').value.trim() || "Kvant Tadqiqotchi";
+            if (name.length < 2) {
+                showToast("Ism kamida 2 ta belgidan iborat bo‘lsin", "error");
+                return;
+            }
+            appState.user = { name, title, avatar: appState.selectedAvatar };
+            saveState();
+            openProfileModal();
+            showToast(`Xush kelibsiz, ${name}!`, "success");
+        }
+
+        function switchProfileToEdit() {
+            document.getElementById('auth-username').value = appState.user.name;
+            document.getElementById('auth-title').value = appState.user.title;
+            document.getElementById('profile-dashboard-view').classList.add('hidden');
+            document.getElementById('profile-auth-view').classList.remove('hidden');
+        }
+
+        function logoutUser() {
+            appState.user = null;
+            saveState();
+            openProfileModal();
+            showToast("Tizimdan chiqildi", "info");
+        }
+
+        // ==================== 10. ALOQA FORMASI TEKSHIRUVI ====================
+        function handleContactSubmit(e) {
+            e.preventDefault();
+            const name = document.getElementById('contact-name').value.trim();
+            const email = document.getElementById('contact-email').value.trim();
+            const msg = document.getElementById('contact-message').value.trim();
+
+            let valid = true;
+            document.getElementById('err-name').classList.toggle('hidden', name.length >= 2);
+            if (name.length < 2) valid = false;
+
+            const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+            document.getElementById('err-email').classList.toggle('hidden', emailOk);
+            if (!emailOk) valid = false;
+
+            document.getElementById('err-message').classList.toggle('hidden', msg.length >= 10);
+            if (msg.length < 10) valid = false;
+
+            if (!valid) {
+                showToast("Iltimos, barcha maydonlarni to‘g‘ri to‘ldiring", "error");
+                return;
+            }
+
+            e.target.reset();
+            addPoints(10, "Xabar yuborilgani uchun bonus");
+            showToast("Xabaringiz NEXORA markaziga muvaffaqiyatli yetkazildi!", "success");
+        }
+
+        // ==================== 11. 5 TA MINI O'YIN MANTIQI ====================
+        function selectGame(num) {
+            document.querySelectorAll('.game-tab').forEach((t, idx) => {
+                t.classList.toggle('border-2', idx + 1 === num);
+                t.classList.toggle('border-purple-500', idx + 1 === num);
+            });
+            document.querySelectorAll('.game-panel').forEach((p, idx) => {
+                p.classList.toggle('hidden', idx + 1 !== num);
+            });
+            if (num === 2) initGame2Board();
+            if (num === 4 && !g4Secret) startGame4();
+            if (num === 5) startGame5();
+        }
+
+        // O'YIN 1: Kiber Reaksiya
+        let g1Timer = null, g1Score = 0, g1TimeLeft = 15;
+        function startGame1() {
+            clearInterval(g1Timer);
+            g1Score = 0;
+            g1TimeLeft = 15;
+            document.getElementById('g1-score').textContent = g1Score;
+            document.getElementById('g1-time').textContent = g1TimeLeft;
+            spawnG1Target();
+
+            g1Timer = setInterval(() => {
+                g1TimeLeft--;
+                document.getElementById('g1-time').textContent = g1TimeLeft;
+                if (g1TimeLeft <= 0) {
+                    clearInterval(g1Timer);
+                    document.getElementById('g1-arena').innerHTML = `<div class="text-center"><div class="font-display font-bold text-2xl text-cyan-400 mb-2">Vaqt tugadi! Natija: ${g1Score}</div><p class="text-xs text-slate-400">Yana o‘ynash uchun tugmani bosing</p></div>`;
+                    if (g1Score > appState.records[1]) {
+                        appState.records[1] = g1Score;
+                    }
+                    if (g1Score > 0) addPoints(g1Score, "Kiber Reaksiya o‘yini");
+                }
+            }, 1000);
+        }
+
+        function spawnG1Target() {
+            if (g1TimeLeft <= 0) return;
+            const arena = document.getElementById('g1-arena');
+            const x = Math.floor(Math.random() * 80) + 5;
+            const y = Math.floor(Math.random() * 70) + 10;
+            arena.innerHTML = `
+                <button onclick="hitG1Target()" style="left:${x}%; top:${y}%;" class="absolute w-12 h-12 rounded-full bg-gradient-to-r from-fuchsia-500 to-cyan-400 shadow-lg shadow-cyan-400/50 animate-pulse flex items-center justify-center text-white font-bold">
+                    ◎
+                </button>
+            `;
+        }
+
+        function hitG1Target() {
+            g1Score += 5;
+            document.getElementById('g1-score').textContent = g1Score;
+            spawnG1Target();
+        }
+
+        // O'YIN 2: Xotira Matritsasi
+        let g2Pattern = [], g2UserSeq = [], g2Level = 1, g2CanClick = false;
+        function initGame2Board() {
+            const grid = document.getElementById('g2-grid');
+            grid.innerHTML = '';
+            for (let i = 0; i < 16; i++) {
+                const cell = document.createElement('button');
+                cell.id = `g2-cell-${i}`;
+                cell.className = "h-14 rounded-xl glass-panel border border-cyan-500/30 transition-all duration-200";
+                cell.onclick = () => handleG2Click(i);
+                grid.appendChild(cell);
+            }
+        }
+
+        function startGame2() {
+            initGame2Board();
+            g2Level = 1;
+            document.getElementById('g2-level').textContent = g2Level;
+            nextG2Round();
+        }
+
+        function nextG2Round() {
+            g2CanClick = false;
+            g2UserSeq = [];
+            g2Pattern = [];
+            const count = Math.min(g2Level + 2, 8);
+            while (g2Pattern.length < count) {
+                const r = Math.floor(Math.random() * 16);
+                if (!g2Pattern.includes(r)) g2Pattern.push(r);
+            }
+            document.getElementById('g2-status').textContent = "Eslab qoling...";
+            g2Pattern.forEach(idx => {
+                const c = document.getElementById(`g2-cell-${idx}`);
+                if (c) c.classList.add('bg-cyan-400', 'shadow-lg', 'shadow-cyan-400/50');
+            });
+            setTimeout(() => {
+                g2Pattern.forEach(idx => {
+                    const c = document.getElementById(`g2-cell-${idx}`);
+                    if (c) c.classList.remove('bg-cyan-400', 'shadow-lg', 'shadow-cyan-400/50');
+                });
+                g2CanClick = true;
+                document.getElementById('g2-status').textContent = "Endi kataklarni bosing!";
+            }, 1100);
+        }
+
+        function handleG2Click(idx) {
+            if (!g2CanClick) return;
+            const cell = document.getElementById(`g2-cell-${idx}`);
+            if (g2Pattern.includes(idx)) {
+                cell.classList.add('bg-emerald-500');
+                if (!g2UserSeq.includes(idx)) g2UserSeq.push(idx);
+                if (g2UserSeq.length === g2Pattern.length) {
+                    g2CanClick = false;
+                    const pts = g2Level * 10;
+                    if (pts > appState.records[2]) appState.records[2] = pts;
+                    addPoints(10, `Xotira Matritsasi ${g2Level}-bosqich`);
+                    g2Level++;
+                    document.getElementById('g2-level').textContent = g2Level;
+                    setTimeout(nextG2Round, 700);
+                }
+            } else {
+                cell.classList.add('bg-rose-500');
+                g2CanClick = false;
+                document.getElementById('g2-status').textContent = "Xato! Qayta urinib ko‘ring.";
+                showToast("Noto‘g‘ri katak tanlandi!", "error");
+            }
+        }
+
+        // O'YIN 3: Kosmik Parvoz (Canvas)
+        let g3Running = false, g3ShipX = 150, g3Obstacles = [], g3Score = 0, g3AnimId = null;
+        function startGame3() {
+            const canvas = document.getElementById('space-game-canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = canvas.parentElement.clientWidth;
+            canvas.height = canvas.parentElement.clientHeight;
+            
+            g3ShipX = canvas.width / 2;
+            g3Obstacles = [];
+            g3Score = 0;
+            g3Running = true;
+            document.getElementById('g3-score').textContent = 0;
+            cancelAnimationFrame(g3AnimId);
+
+            function loop() {
+                if (!g3Running) return;
+                ctx.fillStyle = '#05050a';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                // Kema chizish
+                ctx.fillStyle = '#06b6d4';
+                ctx.beginPath();
+                ctx.moveTo(g3ShipX, canvas.height - 45);
+                ctx.lineTo(g3ShipX - 18, canvas.height - 15);
+                ctx.lineTo(g3ShipX + 18, canvas.height - 15);
+                ctx.closePath();
+                ctx.fill();
+
+                if (Math.random() < 0.04) {
+                    g3Obstacles.push({ x: Math.random() * (canvas.width - 20) + 10, y: -15, r: 12, speed: 3 + Math.random() * 2 });
+                }
+
+                for (let i = g3Obstacles.length - 1; i >= 0; i--) {
+                    const o = g3Obstacles[i];
+                    o.y += o.speed;
+                    ctx.fillStyle = '#d946ef';
+                    ctx.beginPath();
+                    ctx.arc(o.x, o.y, o.r, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // To'qnashuv tekshiruvi
+                    const dist = Math.hypot(o.x - g3ShipX, o.y - (canvas.height - 28));
+                    if (dist < o.r + 14) {
+                        g3Running = false;
+                        if (g3Score > appState.records[3]) appState.records[3] = g3Score;
+                        if (g3Score > 0) addPoints(Math.floor(g3Score / 2), "Kosmik Parvoz natijasi");
+                        showToast(`Kema meteoritga urildi! Ball: ${g3Score}`, "error");
+                        return;
+                    }
+
+                    if (o.y > canvas.height + 20) {
+                        g3Obstacles.splice(i, 1);
+                        g3Score += 2;
+                        document.getElementById('g3-score').textContent = g3Score;
+                    }
+                }
+                g3AnimId = requestAnimationFrame(loop);
+            }
+            loop();
+        }
+
+        function moveShip(dir) {
+            const canvas = document.getElementById('space-game-canvas');
+            if (!canvas) return;
+            g3ShipX = Math.max(25, Math.min(canvas.width - 25, g3ShipX + dir * 32));
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (!g3Running) return;
+            if (e.key === 'ArrowLeft') moveShip(-1);
+            if (e.key === 'ArrowRight') moveShip(1);
+        });
+
+        // O'YIN 4: Kvant Kod Buzar
+        let g4Secret = null, g4Attempts = 0;
+        function startGame4() {
+            g4Secret = Math.floor(Math.random() * 900) + 100;
+            g4Attempts = 0;
+            document.getElementById('g4-attempts').textContent = 0;
+            document.getElementById('g4-hint').textContent = "Yangi 3 xonali kod generatsiya qilindi!";
+            document.getElementById('g4-input').value = '';
+        }
+
+        function checkGame4() {
+            if (!g4Secret) startGame4();
+            const val = parseInt(document.getElementById('g4-input').value);
+            if (isNaN(val) || val < 100 || val > 999) {
+                showToast("100 dan 999 gacha son kiriting", "error");
+                return;
+            }
+            g4Attempts++;
+            document.getElementById('g4-attempts').textContent = g4Attempts;
+            const hint = document.getElementById('g4-hint');
+
+            if (val === g4Secret) {
+                const score = Math.max(10, 100 - g4Attempts * 10);
+                hint.textContent = `TABRIKLAYMIZ! Kod ${g4Secret} edi! (+${score} ball)`;
+                if (score > appState.records[4]) appState.records[4] = score;
+                addPoints(score, "Kvant kod buzildi");
+                g4Secret = null;
+            } else if (val < g4Secret) {
+                hint.textContent = `${val} dan KATTAroq son kiriting ▲`;
+            } else {
+                hint.textContent = `${val} dan KICHIKroq son kiriting ▼`;
+            }
+        }
+
+        // O'YIN 5: Neyron Tezlik
+        let g5Answer = 0, g5Score = 0;
+        function startGame5() {
+            const a = Math.floor(Math.random() * 15) + 5;
+            const b = Math.floor(Math.random() * 8) + 2;
+            const c = Math.floor(Math.random() * 20) + 1;
+            g5Answer = a * b + c;
+            document.getElementById('g5-question').textContent = `${a} × ${b} + ${c} = ?`;
+
+            const opts = new Set([g5Answer]);
+            while (opts.size < 4) {
+                opts.add(g5Answer + (Math.floor(Math.random() * 21) - 10));
+            }
+            const shuffled = Array.from(opts).sort(() => Math.random() - 0.5);
+            document.getElementById('g5-options').innerHTML = shuffled.map(o => `
+                <button onclick="checkGame5(${o})" class="py-3.5 rounded-xl glass-panel font-display font-bold text-lg hover:border-amber-400 transition-all">${o}</button>
+            `).join('');
+        }
+
+        function checkGame5(val) {
+            if (val === g5Answer) {
+                g5Score += 15;
+                document.getElementById('g5-score').textContent = g5Score;
+                if (g5Score > appState.records[5]) appState.records[5] = g5Score;
+                addPoints(15, "Neyron Tezlik to‘g‘ri javob");
+                startGame5();
+            } else {
+                showToast(`Xato! To‘g‘ri javob ${g5Answer} edi`, "error");
+                g5Score = 0;
+                document.getElementById('g5-score').textContent = 0;
+                startGame5();
+            }
+        }
+
+        // ==================== 12. THREE.JS 3D SAHNALAR (HERO + INTERAKTIV STUDIYA) ====================
+        let heroScene, heroCamera, heroRenderer, heroCrystal, heroStars;
+        let studioScene, studioCamera, studioRenderer, studioMesh, studioSpeed = 1, studioWireframe = true, studioPulse = 0;
+
+        function initHero3D() {
+            const canvas = document.getElementById('hero-canvas');
+            if (!canvas || typeof THREE === 'undefined') return;
+
+            heroScene = new THREE.Scene();
+            heroCamera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+            heroCamera.position.z = 5;
+
+            heroRenderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+            heroRenderer.setSize(window.innerWidth, window.innerHeight);
+            heroRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+            // Markaziy 3D Kvant Kristall
+            const geo = new THREE.IcosahedronGeometry(1.7, 1);
+            const mat = new THREE.MeshBasicMaterial({ color: 0x8b5cf6, wireframe: true, transparent: true, opacity: 0.35 });
+            heroCrystal = new THREE.Mesh(geo, mat);
+            heroScene.add(heroCrystal);
+
+            // Yulduzlar maydoni
+            const starGeo = new THREE.BufferGeometry();
+            const starCount = 900;
+            const posArray = new Float32Array(starCount * 3);
+            for (let i = 0; i < starCount * 3; i++) {
+                posArray[i] = (Math.random() - 0.5) * 18;
+            }
+            starGeo.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+            const starMat = new THREE.PointsMaterial({ size: 0.03, color: 0x06b6d4 });
+            heroStars = new THREE.Points(starGeo, starMat);
+            heroScene.add(heroStars);
+
+            let mouseX = 0, mouseY = 0;
+            window.addEventListener('mousemove', (e) => {
+                mouseX = (e.clientX / window.innerWidth - 0.5) * 2;
+                mouseY = (e.clientY / window.innerHeight - 0.5) * 2;
+            });
+
+            function animateHero() {
+                requestAnimationFrame(animateHero);
+                heroCrystal.rotation.y += 0.004;
+                heroCrystal.rotation.x += 0.002;
+                heroStars.rotation.y -= 0.001;
+
+                heroCrystal.position.x += (mouseX * 0.5 - heroCrystal.position.x) * 0.05;
+                heroCrystal.position.y += (-mouseY * 0.5 - heroCrystal.position.y) * 0.05;
+
+                heroRenderer.render(heroScene, heroCamera);
+            }
+            animateHero();
+        }
+
+        function initStudio3D() {
+            const container = document.getElementById('studio-canvas-container');
+            if (!container || typeof THREE === 'undefined') return;
+
+            studioScene = new THREE.Scene();
+            studioCamera = new THREE.PerspectiveCamera(50, container.clientWidth / container.clientHeight, 0.1, 100);
+            studioCamera.position.z = 4.5;
+
+            studioRenderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+            studioRenderer.setSize(container.clientWidth, container.clientHeight);
+            studioRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            container.innerHTML = '';
+            container.appendChild(studioRenderer.domElement);
+
+            const light = new THREE.PointLight(0xffffff, 1.5);
+            light.position.set(5, 5, 5);
+            studioScene.add(light);
+            studioScene.add(new THREE.AmbientLight(0x8b5cf6, 0.6));
+
+            createStudioMesh('torus', '#8b5cf6');
+
+            // Sichqoncha va Touch bilan aylantirish
+            let isDragging = false, prevX = 0, prevY = 0;
+            const dom = studioRenderer.domElement;
+
+            dom.addEventListener('mousedown', (e) => { isDragging = true; prevX = e.clientX; prevY = e.clientY; });
+            window.addEventListener('mouseup', () => isDragging = false);
+            window.addEventListener('mousemove', (e) => {
+                if (!isDragging || !studioMesh) return;
+                studioMesh.rotation.y += (e.clientX - prevX) * 0.01;
+                studioMesh.rotation.x += (e.clientY - prevY) * 0.01;
+                prevX = e.clientX;
+                prevY = e.clientY;
+            });
+
+            dom.addEventListener('touchstart', (e) => { isDragging = true; prevX = e.touches[0].clientX; prevY = e.touches[0].clientY; }, { passive: true });
+            dom.addEventListener('touchend', () => isDragging = false);
+            dom.addEventListener('touchmove', (e) => {
+                if (!isDragging || !studioMesh) return;
+                studioMesh.rotation.y += (e.touches[0].clientX - prevX) * 0.01;
+                studioMesh.rotation.x += (e.touches[0].clientY - prevY) * 0.01;
+                prevX = e.touches[0].clientX;
+                prevY = e.touches[0].clientY;
+            }, { passive: true });
+
+            function animateStudio() {
+                requestAnimationFrame(animateStudio);
+                if (studioMesh) {
+                    if (!isDragging) {
+                        studioMesh.rotation.y += 0.008 * studioSpeed;
+                        studioMesh.rotation.x += 0.004 * studioSpeed;
+                    }
+                    if (studioPulse > 0) {
+                        const s = 1 + Math.sin(studioPulse) * 0.25;
+                        studioMesh.scale.set(s, s, s);
+                        studioPulse -= 0.08;
+                    } else {
+                        studioMesh.scale.set(1, 1, 1);
+                    }
+                }
+                studioRenderer.render(studioScene, studioCamera);
+            }
+            animateStudio();
+        }
+
+        let currentStudioColor = '#8b5cf6';
+        function createStudioMesh(type, color) {
+            if (studioMesh) studioScene.remove(studioMesh);
+            let geo;
+            if (type === 'torus') geo = new THREE.TorusKnotGeometry(1.1, 0.35, 120, 16);
+            else if (type === 'icosahedron') geo = new THREE.IcosahedronGeometry(1.5, 1);
+            else geo = new THREE.SphereGeometry(1.4, 24, 24);
+
+            const mat = new THREE.MeshStandardMaterial({
+                color: color,
+                wireframe: studioWireframe,
+                roughness: 0.2,
+                metalness: 0.8
+            });
+            studioMesh = new THREE.Mesh(geo, mat);
+            studioScene.add(studioMesh);
+        }
+
+        function change3DShape(type) {
+            document.querySelectorAll('.shape-btn').forEach(b => {
+                b.classList.remove('bg-purple-600', 'text-white');
+                b.classList.add('glass-panel');
+            });
+            event.target.classList.add('bg-purple-600', 'text-white');
+            event.target.classList.remove('glass-panel');
+            createStudioMesh(type, currentStudioColor);
+        }
+
+        function change3DColor(hex) {
+            currentStudioColor = hex;
+            if (studioMesh) studioMesh.material.color.set(hex);
+        }
+
+        function update3DSpeed(val) {
+            studioSpeed = parseFloat(val);
+            document.getElementById('speed-val').textContent = `${studioSpeed.toFixed(1)}x`;
+        }
+
+        function toggle3DWireframe() {
+            studioWireframe = !studioWireframe;
+            if (studioMesh) studioMesh.material.wireframe = studioWireframe;
+            const btn = document.getElementById('wireframe-toggle');
+            btn.textContent = studioWireframe ? 'YOQILGAN' : 'O‘CHIRILGAN';
+        }
+
+        function trigger3DPulse() {
+            studioPulse = Math.PI;
+            addPoints(5, "Kvant impuls yuborildi");
+        }
+
+        // ==================== 13. RESIZE VA ISHGA TUSHIRISH ====================
+        window.addEventListener('resize', () => {
+            if (heroCamera && heroRenderer) {
+                heroCamera.aspect = window.innerWidth / window.innerHeight;
+                heroCamera.updateProjectionMatrix();
+                heroRenderer.setSize(window.innerWidth, window.innerHeight);
+            }
+            const container = document.getElementById('studio-canvas-container');
+            if (container && studioCamera && studioRenderer) {
+                studioCamera.aspect = container.clientWidth / container.clientHeight;
+                studioCamera.updateProjectionMatrix();
+                studioRenderer.setSize(container.clientWidth, container.clientHeight);
+            }
+        });
+
+        window.onload = function () {
+            applyTheme();
+            setLanguage(appState.lang);
+            updateUIStats();
+            renderDiscoveries();
+            renderGallery();
+            initGame2Board();
+            startGame5();
+            lucide.createIcons();
+
+            try {
+                initHero3D();
+                initStudio3D();
+            } catch (err) {
+                console.warn("WebGL yuklanishida xatolik:", err);
+            }
+
+            // Preloader yopish
+            setTimeout(() => {
+                const preloader = document.getElementById('preloader');
+                preloader.classList.add('opacity-0');
+                setTimeout(() => preloader.remove(), 700);
+            }, 800);
+        };
+    </script>
+</body>
+</html>
